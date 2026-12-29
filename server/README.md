@@ -362,7 +362,7 @@ Runtime settings for the container:
 | Container port | `8000` |
 | Health check path | `/health` (200 with `"status": "ok"`; 503 when the database does not answer) |
 | Environment variables | `DATABASE_URL` (optional; default `sqlite:////app/data/officina.db`) |
-| Persistent volume | mount a volume at `/app/data`, otherwise the SQLite file is lost when the container is replaced |
+| Persistent volume | volume mount `officina-data` at `/app/data`, otherwise the SQLite file is lost when the container is replaced |
 
 On every start the entrypoint runs `officina-seed`. It creates the tables and, only when the database has no projects yet, inserts a set of sample projects. Once the database has data, restarts leave it unchanged.
 
