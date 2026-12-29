@@ -79,9 +79,6 @@ jobs:
           distribution: 'temurin'
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-      - name: Install platform 37
-        # compileSdk in android/app/build.gradle.kts
-        run: sdkmanager "platforms;android-37"
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon --build-cache --parallel
       - uses: actions/upload-artifact@v7
