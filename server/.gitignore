@@ -18,3 +18,7 @@ htmlcov/
 
 # Environment
 .env
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/

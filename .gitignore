@@ -1,15 +1,17 @@
+# Android (android/)
 *.iml
 .gradle
-/local.properties
+/android/build
+/android/captures
+.externalNativeBuild
+.cxx
+local.properties
+.DS_Store
+
+# IntelliJ / Android Studio (.idea/ stays at the repository root)
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties

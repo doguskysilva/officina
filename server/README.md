@@ -64,20 +64,23 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 ## Local setup
 
 ```bash
-# 1. Clone the repository
+# 1. Clone the repository and go to the server folder
 git clone <repo-url>
-cd Officina-Server
+cd officina/server
 
-# 2. Install all dependencies (including dev)
-uv sync
+# 2. Point the database at a local file (the default path is inside Docker)
+echo 'DATABASE_URL=sqlite:///./dev.db' > .env
 
-# 3. Start the development server
+# 3. Install all dependencies (including dev)
+uv sync --locked
+
+# 4. Start the development server
 uv run uvicorn app.main:app --reload
 ```
 
 The API is now available at `http://localhost:8000`.
 
-On first start, SQLModel creates the database tables automatically (`SQLModel.metadata.create_all`). No manual migration step is required.
+On first start, SQLModel creates the database tables automatically (`SQLModel.metadata.create_all`). No manual migration step is required. Locally the database file is created only if its folder exists, so keep the `.env` step above (or set `DATABASE_URL` yourself).
 
 ---
 
@@ -181,7 +184,7 @@ All task routes are nested under a project. Task operations require the project 
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/health` | `{"status": "ok"\|"degraded", "components": {"database": "ok"\|"error"}}` |
+| `GET` | `/health` | `{"status": "ok"\|"degraded", "components": {"database": "ok"\|"error"}}`; HTTP 200 when ok, 503 when degraded |
 | `GET` | `/hello` | `{"message": "Hello, World!"}` |
 
 ### Request / response shapes
@@ -310,6 +313,8 @@ tests/
 ├── conftest.py         # Fixtures: in-memory DB per test, async HTTP client
 ├── seeds.py            # Domain builders + DB seeders for test setup
 ├── integration/        # Full HTTP integration tests (httpx + ASGITransport)
+├── factories.py        # factory-boy factories for domain objects
+├── fakes.py            # FakeRepository (in-memory repository double)
 └── unit/
     ├── adapters/        # Adapter mapping unit tests
     └── domain/          # Domain entity behaviour unit tests
@@ -317,17 +322,17 @@ tests/
 
 ---
 
-## Deployment
+## Docker image
 
 The `Dockerfile` uses a two-stage build:
 
-1. **Builder** — installs `uv`, syncs production dependencies into `.venv`
-2. **Runtime** — copies only `.venv` and `app/`, runs as non-root user `appuser`
+1. **Builder**: installs `uv`, syncs production dependencies into `.venv`
+2. **Runtime**: copies `.venv`, `app/` and `entrypoint.sh`, runs as non-root user `appuser`
 
-The image exposes port `8000`. The default `CMD` runs Uvicorn bound to `0.0.0.0`.
+The image exposes port `8000`. The entrypoint runs `officina-seed` before the `CMD`, which starts Uvicorn bound to `0.0.0.0`.
 
 ```bash
-# Build
+# Build (run from server/)
 docker build -t officinaserver .
 
 # Run
@@ -337,7 +342,31 @@ docker run -p 8000:8000 officinaserver
 docker compose up
 ```
 
-> No CI/CD pipelines are currently configured. <!-- TODO: fill in -->
+## Deployment
+
+Dokploy builds and deploys this folder when the repository changes. Application settings:
+
+| Field | Value |
+| --- | --- |
+| Branch | `main` |
+| Build Path | `/server` |
+| Build Type | Dockerfile |
+| Docker File | `Dockerfile` |
+| Docker Context Path | empty |
+| Watch Paths | `server/**` |
+
+Runtime settings for the container:
+
+| Setting | Value |
+| --- | --- |
+| Container port | `8000` |
+| Health check path | `/health` (200 with `"status": "ok"`; 503 when the database does not answer) |
+| Environment variables | `DATABASE_URL` (optional; default `sqlite:////app/data/officina.db`) |
+| Persistent volume | mount a volume at `/app/data`, otherwise the SQLite file is lost when the container is replaced |
+
+On every start the entrypoint runs `officina-seed`. It creates the tables and, only when the database has no projects yet, inserts a set of sample projects. Once the database has data, restarts leave it unchanged.
+
+CI (`.github/workflows/ci.yml` at the repository root) runs the server checks and `docker build server/` on every push and pull request to `main`.
 
 ---
 
